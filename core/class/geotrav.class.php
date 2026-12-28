@@ -99,9 +99,11 @@ class geotrav extends eqLogic {
 		$listener->setOption(array('geotrav' => 'global'));
 		$listener->emptyEvent();
 		foreach (eqLogic::byType('geotrav', true) as $location) {
-			if ($location->getConfiguration('type') == 'location') {
+			if (in_array($location->getConfiguration('type'), array('location', 'iCloud'))) {
 				$locationcmd = geotravCmd::byEqLogicIdAndLogicalId($location->getId(), 'location:coordinate');
-				$listener->addEvent($locationcmd->getId());
+				if (is_object($locationcmd)) {
+					$listener->addEvent($locationcmd->getId());
+				}
 			}
 		}
 		$listener->save();
@@ -172,7 +174,7 @@ public function loadCmdFromConf($type) {
 
 public function updateGeofencingCmd() {
 	foreach (eqLogic::byType('geotrav', true) as $geotrav) {
-		if ($geotrav->getConfiguration('type') == 'location') {
+		if (in_array($geotrav->getConfiguration('type'), array('location', 'iCloud'))) {
 			if ($this->getConfiguration('geofence:' . $geotrav->getId()) == 1) {
 				$geotravcmd = geotravCmd::byEqLogicIdAndLogicalId($this->getId(), 'geofence:' . $geotrav->getId() . ':presence');
 				if (!is_object($geotravcmd)) {
@@ -399,7 +401,13 @@ public function refreshICloud($_force = false) {
 	if ($this->getConfiguration('autoIRefresh') == true || $_force == true) {
 		$this->updateGeocodingReverse($location->latitude.','.$location->longitude);
 	}
-	$this->checkAndUpdateCmd('location:coordinate',$location->latitude.','.$location->longitude);
+	$coordinate = $location->latitude.','.$location->longitude;
+	$this->checkAndUpdateCmd('location:coordinate', $coordinate);
+	if ($this->getConfiguration('coordinate') != $coordinate) {
+		// utilisées comme départ ou arrivée d'un trajet
+		$this->setConfiguration('coordinate', $coordinate);
+		$this->save(true);
+	}
 }
 
 public static function getDevicesListIos($_id, $_username, $_password) {
